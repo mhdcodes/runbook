@@ -2,79 +2,70 @@
 
 ## Build from source
 
-You need [Node.js](https://nodejs.org) 24 or newer. `corepack enable` sets up the
-[pnpm](https://pnpm.io) version pinned in `package.json`; Node 25 and newer no longer
-include Corepack, so install it first there with `npm install -g corepack`.
+Runbook is written in Rust with [GPUI](https://www.gpui.rs), Zed's interface framework. You
+need a current stable [Rust](https://rustup.rs) (it is built with 1.100), a C linker, and the
+headers of the libraries it links to:
 
 ```sh
+sudo apt install build-essential libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
 git clone https://github.com/mhdcodes/runbook.git
 cd runbook
-corepack enable
-pnpm install
-pnpm dev
+cargo run
 ```
 
-`pnpm dev` starts the app with hot reload, and restarts it when the main or preload code
-changes. Like `pnpm start`, it turns off Chromium's sandbox, and its first run downloads
-Electron (about 100 MB).
+That uses your own runbooks and settings. To try it apart from them:
 
-| Script           | Description                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `pnpm dev`       | Run the app in development mode with hot reload                                    |
-| `pnpm start`     | Preview the production build                                                       |
-| `pnpm test`      | Run the tests (Vitest, in Node, against real bash)                                 |
-| `pnpm build`     | Type-check, then bundle main, preload and renderer into `out/`                     |
-| `pnpm dist`      | Build the `.deb` and the AppImage into `dist/` (`--dir`: the unpacked app only)    |
-| `pnpm typecheck` | Type-check every TypeScript project (`tsc -b`) and the Svelte files (svelte-check) |
-| `pnpm lint`      | Lint with oxlint, failing on warnings (`pnpm lint:fix` to fix)                     |
-| `pnpm format`    | Format with oxfmt (`pnpm format:check` to check only)                              |
-| `pnpm check`     | The format check, lint, type-check and tests together                              |
+```sh
+HOME=/tmp/try XDG_CONFIG_HOME=/tmp/try/.config cargo run
+```
 
-`pnpm dist` takes about a minute, and the installers must be built on Linux.
+Rust itself then needs `RUSTUP_HOME` and `CARGO_HOME` set, since it looks for its files in
+`HOME` too. `source ./env.sh` sets them for a toolchain kept in `.toolchain/`, inside the
+project.
+
+| Command                                     | Description                                     |
+| ------------------------------------------- | ----------------------------------------------- |
+| `cargo run`                                 | Run the app in development mode                 |
+| `cargo test`                                | Run the tests, against real files and real bash |
+| `cargo fmt`                                 | Format (`cargo fmt --check` to check only)      |
+| `cargo clippy --all-targets -- -D warnings` | Lint, failing on warnings                       |
+| `scripts/package.sh [version]`              | Build the `.deb` and the AppImage into `dist/`  |
 
 ## How it fits together
 
-Runbook is an [Electron](https://www.electronjs.org) app, with the interface in
-[Svelte 5](https://svelte.dev), [CodeMirror](https://codemirror.net) for editing and
-[xterm.js](https://xtermjs.org) for output. [CONTEXT.md](./CONTEXT.md) defines the terms the
-code uses.
+[CONTEXT.md](./CONTEXT.md) defines the terms the code uses.
 
-- `src/main` is the main process: runbook files, search, settings and the window.
-  `src/main/shell` runs one bash per runbook over node-pty, with no Electron imports, so it's
-  tested in plain Node.
-- `src/preload` exposes the typed `window.api`; its type is in `api.ts`.
-- `src/shared` holds what both processes use: types, the runbook format, previews, links.
-- `src/renderer` is the interface. `components/` holds the Svelte components, `lib/` the glue
-  to CodeMirror, xterm and the DOM, and `state/` plain state logic with no DOM, tested in
-  Node.
-- `tests/` holds the Vitest tests, and `build/` the app icon (`icon.svg`, rendered to a
-  512 px `icon.png`).
+- `src/format` is the runbook format: parsing, and writing back without touching what didn't
+  change.
+- `src/storage` holds the Runbooks folder, search, settings and window state.
+- `src/shell` runs one bash per runbook: the terminal, the markers around each run, stopping.
+- `src/state` holds open runbooks and their autosave, runs, and what the status row says.
+- `src/ui` is the interface. `workspace` has its state and actions; `sidebar`, `page`, `popups`
+  and `titlebar` draw it; `editor`, `pane` and `markdown` are its big parts.
+- `src/updater.rs` updates the AppImage.
+- `tests/` holds the tests that use the app from outside. `tests/ui` runs the whole window off
+  screen; set `RUNBOOK_SHOTS` to a folder to keep pictures of what it drew. It needs a GPU or a
+  software Vulkan driver (`mesa-vulkan-drivers`).
+- `packaging/` holds the launcher entry and the app icon (`icon.svg`, rendered to a 512 px
+  `icon.png`).
 
-TypeScript is split into three projects on `tsconfig.base.json` (`strict`, plus extra
-checks): `tsconfig.node.json` for main and preload, `tsconfig.web.json` for the renderer (DOM
-only, so Node globals can't leak in), and `tsconfig.test.json` for the tests and the code they
-import. The tests run in Node, which is why `renderer/src/state/` must stay free of the DOM.
+## Safety
 
-To add an IPC call:
+- A runbook path goes through `resolve_runbook_path`, which accepts only `.md` files directly
+  inside the Runbooks folder.
+- Rendered Markdown can't contain raw HTML, and only `http:` and `https:` links open, in the
+  system browser.
+- One instance runs at a time.
 
-1. Register a handler in `src/main/ipc.ts`: `ipcMain.handle("ns:action", (_e, arg: unknown) => ...)`.
-   Check every argument there; a runbook path goes through `resolveRunbookPath`, which
-   accepts only `.md` files directly inside the runbooks folder.
-2. Add the method to the `Api` interface in `src/preload/api.ts`.
-3. Implement it in `src/preload/index.ts` as an explicit function:
-   `action: (arg) => ipcRenderer.invoke("ns:action", arg)`. Never expose `ipcRenderer` itself.
-4. Call `window.api.action(...)` from the renderer.
+## Packages and releases
 
-## Security
+`scripts/package.sh` needs `dpkg-deb`, `mksquashfs` and, for the AppImage, its
+[runtime](https://github.com/AppImage/type2-runtime/releases), named by `APPIMAGE_RUNTIME`. It
+also writes the `latest-linux.yml` that the AppImage's update check reads.
 
-- `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true` on the window. The
-  renderer reaches the main process only through `window.api`.
-- A strict Content-Security-Policy in `index.html`. Rendered Markdown can't contain raw HTML.
-- New windows are denied. `http:` and `https:` links open in the system browser, and the
-  app's page can't navigate anywhere else.
-- A single-instance lock.
-- [Electron Fuses](https://www.electronjs.org/docs/latest/tutorial/fuses) are set at package
-  time: see `electronFuses` in [electron-builder.yml](./electron-builder.yml).
+Pushing a tag like `v1.2.0` builds both packages with that version and publishes them as a
+GitHub release. They run on systems with the build machine's C library or a newer one, so the
+workflow builds on the oldest Ubuntu to support, 24.04.
 
 ## Website
 

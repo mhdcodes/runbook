@@ -1,4 +1,4 @@
-# Builds the Linux installers (AppImage and deb) with electron-builder. Pushing a tag like
+# Builds the Linux installers (AppImage and deb) with scripts/package.sh. Pushing a tag like
 # v1.2.0 also publishes them as a GitHub release; running it by hand only builds them.
 name: Release
 
@@ -12,24 +12,29 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # not ubuntu-latest: the packages need this system's C library or a newer one
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      # installs Node.js, the pnpm from packageManager in package.json, and the
-      # dependencies exactly as pnpm-lock.yaml has them
-      - uses: pnpm/setup@v3
-        with:
-          runtime: node@24
-          cache: true
-          require-lockfile: true
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev squashfs-tools
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
 
-      # before the build, so the version is baked into the app and latest-linux.yml
-      - name: Take the version from the tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npm pkg set version="${GITHUB_REF_NAME#v}"
+      # what starts an AppImage: it goes in front of the app's files
+      - name: Download the AppImage runtime
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/runtime-x86_64" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $RUNNER_TEMP/runtime-x86_64" | sha256sum -c
 
-      - run: pnpm build
-      - run: pnpm exec electron-builder --linux --publish never
+      # a tag's version is baked into the app and latest-linux.yml; otherwise it's Cargo.toml's
+      - name: Build the packages
+        run: |
+          version=
+          case "$GITHUB_REF" in refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;; esac
+          APPIMAGE_RUNTIME="$RUNNER_TEMP/runtime-x86_64" scripts/package.sh "$version"
 
       # one unzipped artifact per download, named after the file, so a run's page lists
       # them like a release does

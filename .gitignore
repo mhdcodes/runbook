@@ -1,15 +1,12 @@
-# Dependencies
-node_modules/
-
 # Build output
-out/
-dist/
-*.tsbuildinfo
+/target/
+/dist/
+
+# A Rust toolchain kept inside the project (see env.sh)
+/.toolchain/
 
 # Logs
 *.log
-npm-debug.log*
-pnpm-debug.log*
 
 # Environment
 .env

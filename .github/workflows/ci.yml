@@ -1,4 +1,4 @@
-# Checks formatting, lint and types, runs the tests, and builds the app, on every push to main and every pull request.
+# Checks formatting and lint, and runs the tests, on every push to main and every pull request.
 name: CI
 
 on:
@@ -11,16 +11,17 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/setup@v3
-        with:
-          runtime: node@24
-          cache: true
-          require-lockfile: true
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm test
-      # build runs typecheck first, then compiles into out/
-      - run: pnpm build
+      # mesa-vulkan-drivers has the software Vulkan driver the window tests draw with
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers
+      - run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked

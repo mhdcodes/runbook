@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Runbook
+Comment=Markdown notes with shell cells you can run, one bash session per runbook
+Exec=runbook
+Icon=codes.mhd.runbook
+Terminal=false
+Categories=Development;
+StartupNotify=true
+StartupWMClass=codes.mhd.runbook

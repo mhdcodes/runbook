@@ -9,8 +9,27 @@ on:
 permissions:
   contents: read
 
+env:
+  # nobody debugs these builds, and without it they're quicker and their cache smaller
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+# Side by side, since neither can use much of what the other compiles.
 jobs:
-  check:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev
+      - run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - run: cargo fmt --check
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --locked --all-targets -- -D warnings
+
+  test:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -19,9 +38,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers
       - run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup toolchain install stable --profile minimal
           rustup default stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked

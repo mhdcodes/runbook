@@ -2,6 +2,10 @@
 
 Markdown notes with shell cells you can run.
 
+<p align="center">
+  <img src=".github/preview.png" width="612" alt="A runbook called “Fix audio after a kernel update”, with two shell cells and the output of the second" />
+</p>
+
 Write down how you fixed something, with the commands in between, and run them again next
 time with one click. All the cells of a runbook share one bash session, so a `cd` or an
 `export` in one cell still holds in the next. Runbooks are plain `.md` files in a folder,
@@ -21,8 +25,8 @@ so you can read them anywhere and keep them in git.
 
 ## Install
 
-Runbook is for x86-64 Linux. Get the `.deb` (Ubuntu 24.04 or newer, Debian) or the
-AppImage (any other distribution) from the
+Runbook is for x86-64 Linux. Get the `.deb` (Ubuntu 24.04 or newer, Debian 13 or newer) or
+the AppImage (other distributions with glibc 2.39 or newer) from the
 [releases page](https://github.com/mhdcodes/runbook/releases), then:
 
 ```sh

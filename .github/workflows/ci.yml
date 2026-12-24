@@ -17,7 +17,7 @@ jobs:
       # mesa-vulkan-drivers has the software Vulkan driver the window tests draw with
       - run: |
           sudo apt-get update
-          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers
+          sudo apt-get install -y libfontconfig-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers
       - run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable

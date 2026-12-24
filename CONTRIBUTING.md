@@ -7,7 +7,7 @@ need a current stable [Rust](https://rustup.rs) (it is built with 1.100), a C li
 headers of the libraries it links to:
 
 ```sh
-sudo apt install build-essential libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+sudo apt install build-essential pkg-config libfontconfig-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
 git clone https://github.com/mhdcodes/runbook.git
 cd runbook
 cargo run
